@@ -1,0 +1,342 @@
+
+/* ==========================================
+   SELF-ADAPTIVE FIREWALL
+   DASHBOARD STYLESHEET
+========================================== */
+
+
+/* ==========================================
+   1. GLOBAL DASHBOARD LAYOUT
+========================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    font-family: "Segoe UI", Arial, sans-serif;
+    line-height: 1.6;
+}
+
+main {
+    width: 100%;
+}
+
+section {
+    margin-bottom: 24px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.grid.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.panel {
+    min-width: 0;
+    margin-bottom: 18px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.panel:hover {
+    transform: translateY(-2px);
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+
+/* ==========================================
+   2. HEADER ACTIONS
+========================================== */
+
+.header-actions {
+    justify-content: flex-end;
+}
+
+#demoBtn {
+    background: #123c46;
+    color: #55d9c6;
+    border: 1px solid #55d9c6;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.25s ease;
+}
+
+#demoBtn:hover {
+    background: #55d9c6;
+    color: #08111f;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(85, 217, 198, 0.2);
+}
+
+#demoBtn:active {
+    transform: scale(0.97);
+}
+
+#demoBtn:focus-visible {
+    outline: 2px solid #55d9c6;
+    outline-offset: 3px;
+}
+
+
+/* ==========================================
+   3. SYSTEM STATUS
+========================================== */
+
+#status {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+
+/* ==========================================
+   4. DEMO MODE NOTIFICATION
+========================================== */
+
+#demoNotice {
+    background: #392b13;
+    color: #fbbf24;
+    border: 1px solid #fbbf24;
+    padding: 12px 18px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#demoNotice[hidden] {
+    display: none;
+}
+
+
+/* ==========================================
+   5. ATTACK HISTORY TABLE
+========================================== */
+
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+}
+
+.table-wrap table {
+    width: 100%;
+    min-width: 700px;
+    border-collapse: collapse;
+    background-color: #ffffff;
+}
+
+.table-wrap th,
+.table-wrap td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid #cbd5e1;
+    white-space: nowrap;
+}
+
+.table-wrap th {
+    background-color: #e2e8f0;
+    color: #000000;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+}
+
+.table-wrap td {
+    color: #000000;
+    background-color: #ffffff;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* Alternate row background */
+
+.table-wrap tbody tr:nth-child(even) td {
+    background-color: #f1f5f9;
+}
+
+/* Row hover effect */
+
+.table-wrap tbody tr:hover td {
+    background-color: #dbeafe;
+    transition: background-color 0.2s ease;
+}
+
+
+/* ==========================================
+   6. NORMAL / ANOMALOUS TRAFFIC BARS
+========================================== */
+
+.bar {
+    width: 100%;
+    height: 12px;
+    background: #293b50;
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 8px 0 15px;
+}
+
+.bar i {
+    display: block;
+    height: 100%;
+    border-radius: 8px;
+    transition: width 0.4s ease;
+}
+
+
+/* ==========================================
+   7. RISK SCORE GAUGE
+========================================== */
+
+#gauge {
+    width: 100%;
+    height: 12px;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+
+/* ==========================================
+   8. ATTACK DISTRIBUTION
+========================================== */
+
+.donut {
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+
+/* ==========================================
+   9. FOOTER
+========================================== */
+
+footer {
+    margin-top: 30px;
+    padding: 18px;
+    text-align: center;
+}
+
+
+/* ==========================================
+   10. RESPONSIVE DESIGN
+========================================== */
+
+
+/* Tablets and smaller laptops */
+
+@media (max-width: 1200px) {
+
+    .cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid .wide {
+        grid-column: 1 / -1;
+    }
+
+}
+
+
+/* Mobile devices */
+
+@media (max-width: 700px) {
+
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid,
+    .grid.two {
+        grid-template-columns: 1fr;
+    }
+
+    header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+    }
+
+    .header-actions {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .table-wrap th,
+    .table-wrap td {
+        padding: 11px;
+        font-size: 12px;
+    }
+
+}
+
+
+/* Very small mobile devices */
+
+@media (max-width: 400px) {
+
+    .cards {
+        grid-template-columns: 1fr;
+    }
+
+    #demoBtn {
+        width: 100%;
+    }
+
+}
+
+
+/* ==========================================
+   11. ACCESSIBILITY
+========================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+
+}

@@ -1,3 +1,4 @@
+from detection.dashboard_logger import(update_dashboard , empty_window)
 from scapy.all import sniff
 from pathlib import Path
 from datetime import datetime
@@ -475,6 +476,12 @@ try:
                 "[INFO] Skipping detection and "
                 "firewall decision."
             )
+            try:
+                empty_window()
+
+            except Exception as error:
+                print("[DASHBOARD ERROR]", error)
+
 
             continue
 
@@ -711,8 +718,35 @@ try:
 
         print("\n========== FIREWALL EXECUTION ==========")
 
-        execute_action(
+        execution_result = execute_action(
             firewall_result
+        )
+
+        # Send the existing heuristic classification to the dashboard.
+        # The original attack_result remains unchanged for the risk engine.
+        dashboard_attack_result = dict(attack_result)
+        dashboard_attack_result["attack_type"] = (
+            attack_classification["attack_type"]
+            if attack_classification["attack_type"] != "NORMAL / UNKNOWN"
+            else "Unknown"
+        )
+        dashboard_attack_result["reasons"] = attack_classification.get(
+            "reasons", []
+        )
+        dashboard_attack_result["confidence"] = attack_classification.get(
+            "confidence", "Not available"
+        )
+
+        update_dashboard(
+            ai_status,
+            float(anomaly_score),
+            dashboard_attack_result,
+            risk_result,
+            firewall_result,
+            selected_source_ip,
+            execution_result,
+            features=features,
+            packet_count=len(packets)
         )
 
 
@@ -749,3 +783,4 @@ except Exception as error:
     )
 
     raise
+

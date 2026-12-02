@@ -65,7 +65,7 @@ done
 ** Suspecious traffic --> sudo ip netns exec attacker ./venv/bin/python -c "from scapy.all import IP,TCP,send; packets=[IP(src='10.10.1.2',dst='10.10.2.2')/TCP(sport=50000+i,dport=i,flags='S') for i in range(1,31)]; send(packets, inter=0.02, verbose=False); print('Generated 30 TCP SYN packets across 30 destination ports')"
 
 
-** TO check nftable --> sudo ip netns exec firewall nft list set inet ai_firewall temporary_blocked_sources
+** TO check nftable --> sudo nft list set inet ai_firewall temporary_blocked_sources
 
 
 
@@ -110,5 +110,43 @@ print('Completed:', total, 'packets')
 
 
 -------------------------------------------------------------------------------------
+
+Slow loris attack code ->
+
+sudo ./venv/bin/python -c "
+from scapy.all import IP, TCP, send
+import time
+
+target = '127.0.0.1'
+
+print('Starting low-rate HTTP-port traffic test...')
+
+for cycle in range(30):
+
+    packet = (
+        IP(dst=target) /
+        TCP(
+            sport=55000 + cycle,
+            dport=80,
+            flags='S'
+        )
+    )
+
+    send(packet, verbose=False)
+
+    print('Sent low-rate TCP packet:', cycle + 1)
+
+    time.sleep(1)
+
+print('Traffic test completed.')
+"
+
+
+
+
+
+
+
+
 
 

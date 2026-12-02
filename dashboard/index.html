@@ -1,0 +1,331 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="Self-Adaptive Firewall Dashboard - ML-based network security monitoring, attack detection, and automated firewall rule optimization.">
+
+    <meta name="theme-color" content="#0f172a">
+
+    <title>Self-Adaptive Firewall | Security Dashboard</title>
+
+    <!-- External Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <!-- ==========================================
+         HEADER / DASHBOARD TITLE
+    =========================================== -->
+
+    <header>
+
+        <div class="header-content">
+
+            <div class="eyebrow">
+                NETWORK SECURITY / OPERATIONS
+            </div>
+
+            <h1>Self-Adaptive Firewall</h1>
+
+            <p>
+                ML-based network security &amp; rule optimization
+            </p>
+
+        </div>
+
+        <!-- Dashboard Controls and Connection Status -->
+
+        <div class="header-actions">
+
+            <button
+                type="button"
+                id="demoBtn"
+                onclick="toggleDemo()"
+                aria-label="Toggle demonstration mode">
+
+                Enable Demo Mode
+
+            </button>
+
+            <span id="status" role="status" aria-live="polite">
+                ● WAITING
+            </span>
+
+        </div>
+
+    </header>
+
+
+    <!-- ==========================================
+         MAIN DASHBOARD CONTENT
+    =========================================== -->
+
+    <main>
+
+        <!-- DEMONSTRATION MODE NOTIFICATION -->
+
+        <div
+            id="demoNotice"
+            role="status"
+            aria-live="polite"
+            hidden>
+
+            DEMONSTRATION MODE — Displaying simulated
+            attack and firewall statistics.
+
+        </div>
+
+
+        <!-- ======================================
+             1. SECURITY OVERVIEW
+        ======================================= -->
+
+        <section aria-labelledby="overviewHeading">
+
+            <h2 id="overviewHeading">
+                Security Overview
+
+                <small id="mode">
+                    Waiting
+                </small>
+            </h2>
+
+            <!-- Dynamically generated security statistics -->
+
+            <div
+                id="cards"
+                class="cards"
+                aria-live="polite">
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             2. NETWORK TRAFFIC & RISK ANALYSIS
+        ======================================= -->
+
+        <section
+            class="grid"
+            aria-label="Network traffic and threat analysis">
+
+
+            <!-- LIVE NETWORK TRAFFIC -->
+
+            <article class="panel wide">
+
+                <h2>Live Network Traffic</h2>
+
+                <p>
+                    Packets/sec · Mitigation markers in red
+                </p>
+
+                <canvas
+                    id="traffic"
+                    width="800"
+                    height="260"
+                    role="img"
+                    aria-label="Live network traffic monitoring graph">
+
+                    Your browser does not support the HTML canvas element.
+
+                </canvas>
+
+            </article>
+
+
+            <!-- ATTACK TYPE DISTRIBUTION -->
+
+            <article class="panel">
+
+                <h2>Attack Type Distribution</h2>
+
+                <div
+                    id="donut"
+                    class="donut"
+                    data-total="0"
+                    role="img"
+                    aria-label="Attack type distribution chart">
+                </div>
+
+                <!-- Attack distribution legend -->
+
+                <div
+                    id="legend"
+                    aria-label="Attack distribution legend">
+                </div>
+
+            </article>
+
+
+            <!-- THREAT LEVEL AND ANOMALY ANALYSIS -->
+
+            <article class="panel">
+
+                <h2>Current Threat Level</h2>
+
+                <div
+                    id="risk"
+                    aria-live="polite">
+
+                    0/100
+
+                </div>
+
+                <progress
+                    id="gauge"
+                    value="0"
+                    max="100"
+                    aria-label="Current threat risk score">
+
+                </progress>
+
+                <p id="severity" aria-live="polite">
+                    Waiting
+                </p>
+
+                <h3>Normal vs Anomalous Windows</h3>
+
+                <!-- Normal and anomalous traffic comparison -->
+
+                <div id="bars"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ======================================
+             3. LATEST ATTACK & SYSTEM STATUS
+        ======================================= -->
+
+        <section
+            class="grid two"
+            aria-label="Latest attack and firewall system information">
+
+
+            <!-- LATEST DETECTED ATTACK -->
+
+            <article class="panel">
+
+                <h2>Latest Attack Detected</h2>
+
+                <div
+                    id="latest"
+                    aria-live="polite">
+
+                    No attack detected yet.
+
+                </div>
+
+            </article>
+
+
+            <!-- FIREWALL SYSTEM STATUS -->
+
+            <article class="panel">
+
+                <h2>System Status</h2>
+
+                <div
+                    id="system"
+                    aria-live="polite">
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ======================================
+             4. RECENT ATTACK HISTORY
+        ======================================= -->
+
+        <section class="panel">
+
+            <h2>Recent Attack History</h2>
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+                            <th scope="col">Time</th>
+                            <th scope="col">Source IP</th>
+                            <th scope="col">Attack Type</th>
+                            <th scope="col">Risk Score</th>
+                            <th scope="col">Firewall Action</th>
+                            <th scope="col">Execution Status</th>
+                        </tr>
+
+                    </thead>
+
+                    <!-- Dynamically generated attack records -->
+
+                    <tbody id="events">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             5. BLOCKED IP ADDRESSES
+        ======================================= -->
+
+        <section class="panel">
+
+            <h2>Currently Blocked IP Addresses</h2>
+
+            <div
+                id="blocks"
+                aria-live="polite">
+
+                No blocked IP addresses.
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             6. DASHBOARD FOOTER
+        ======================================= -->
+
+        <footer>
+
+            <p>
+                Self-Adaptive Firewall
+                <span aria-hidden="true">|</span>
+                Isolation Forest
+                <span aria-hidden="true">|</span>
+                nftables
+                <span aria-hidden="true">|</span>
+                Auto-refresh every 2 seconds
+            </p>
+
+        </footer>
+
+    </main>
+
+
+    <!-- ==========================================
+         JAVASCRIPT FUNCTIONALITY
+    =========================================== -->
+
+    <script src="scripts.js"></script>
+
+</body>
+
+</html>

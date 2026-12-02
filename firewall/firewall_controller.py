@@ -14,7 +14,7 @@ REAL_ENFORCEMENT = (
     os.getenv("FIREWALL_ENFORCEMENT", "0") == "1"
 )
 
-TEMP_BLOCK_DURATION = 60
+TEMP_BLOCK_DURATION = 180
 
 
 # ==========================================
