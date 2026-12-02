@@ -4,6 +4,7 @@ from datetime import datetime
 import pandas as pd
 import joblib
 import os
+import ipaddress
 import time
 
 # ==========================================
@@ -30,7 +31,7 @@ from firewall.firewall_controller import execute_action
 
 INTERFACE = os.getenv(
     "FIREWALL_INTERFACE",
-    "veth-fw-in"
+    "enp0s3"
 )
 
 WINDOW_SECONDS = 5
@@ -130,7 +131,144 @@ def display_traffic_features(features):
 
 
 # ==================================================
-# 5. DISPLAY SOURCE IP ANALYSIS
+# 5. ATTACK TYPE CLASSIFICATION
+# ==================================================
+
+def classify_attack_type(features):
+
+    pps = float(features.get("packets_per_second", 0) or 0)
+    bps = float(features.get("bytes_per_second", 0) or 0)
+    tcp_count = int(features.get("tcp_count", 0) or 0)
+    syn_count = int(features.get("tcp_syn_count", 0) or 0)
+    unique_ports = int(features.get("unique_destination_ports", 0) or 0)
+
+    source_activity = features.get("source_activity", {}) or {}
+
+    # Count only valid, specified IPv4 source addresses.
+    valid_sources = {}
+    for source_ip, stats in source_activity.items():
+        try:
+            parsed_ip = ipaddress.ip_address(source_ip)
+        except ValueError:
+            continue
+
+        if parsed_ip.version == 4 and not (
+            parsed_ip.is_unspecified or parsed_ip.is_multicast
+        ):
+            valid_sources[source_ip] = stats
+
+    active_source_count = len(valid_sources)
+
+    top_source_ip = None
+    top_source_pps = 0.0
+    port_scan_source = None
+    slowloris_candidate = None
+
+    for source_ip, stats in valid_sources.items():
+        source_pps = float(stats.get("packets_per_second", 0) or 0)
+        source_syn = int(stats.get("tcp_syn_count", 0) or 0)
+        source_unique_ports = int(
+            stats.get("unique_destination_ports", 0) or 0
+        )
+
+        if source_pps > top_source_pps:
+            top_source_pps = source_pps
+            top_source_ip = source_ip
+
+        if source_unique_ports >= 15 and source_syn >= 20:
+            port_scan_source = source_ip
+
+        destination_ports = set(stats.get("destination_ports", []) or [])
+        if (
+            destination_ports.intersection({80, 443})
+            and int(stats.get("tcp_count", 0) or 0) > 0
+            and source_pps <= 20
+        ):
+            slowloris_candidate = source_ip
+
+    # Display useful measurements in the classification result.
+    traffic_summary = [
+        f"Aggregate packet rate: {pps:.2f} packets/sec",
+        f"Valid source IP count: {active_source_count}",
+        f"TCP packets: {tcp_count}",
+        f"TCP SYN packets: {syn_count}",
+    ]
+
+    # Priority 1: distributed high-rate traffic.
+    if active_source_count >= 3 and pps >= 50:
+        return {
+            "attack_type": "POSSIBLE DDOS",
+            "source_ip": None,
+            "confidence": "Heuristic match - verify with real source hosts",
+            "reasons": traffic_summary + [
+                "High traffic observed from at least three valid source IPs."
+            ]
+        }
+
+    # Priority 2: high-rate traffic from one or two sources.
+    if pps >= 50 and 1 <= active_source_count <= 2:
+        return {
+            "attack_type": "POSSIBLE DOS",
+            "source_ip": top_source_ip,
+            "confidence": "Heuristic match",
+            "reasons": traffic_summary + [
+                "High traffic is concentrated on one or two source IPs."
+            ]
+        }
+
+    # Priority 3: port scan.
+    if (
+        port_scan_source is not None
+        or (unique_ports >= 15 and syn_count >= 20)
+    ):
+        return {
+            "attack_type": "PORT SCAN",
+            "source_ip": port_scan_source or top_source_ip,
+            "confidence": "Heuristic match",
+            "reasons": traffic_summary + [
+                f"Unique destination ports: {unique_ports}"
+            ]
+        }
+
+    # Priority 4: weak Slowloris-like indicator only.
+    if slowloris_candidate is not None:
+        return {
+            "attack_type": "POSSIBLE SLOWLORIS-LIKE TRAFFIC (UNCONFIRMED)",
+            "source_ip": slowloris_candidate,
+            "confidence": "Low - HTTP connection-state validation required",
+            "reasons": traffic_summary + [
+                "Low-rate TCP traffic was observed on HTTP/HTTPS ports.",
+                "Packet-window metrics alone cannot confirm Slowloris."
+            ]
+        }
+
+    return {
+        "attack_type": "NORMAL / UNKNOWN",
+        "source_ip": top_source_ip,
+        "confidence": "Insufficient indicators",
+        "reasons": traffic_summary + [
+            "No configured attack pattern matched."
+        ]
+    }
+
+
+def display_attack_classification(classification):
+    print("\n========== LIKELY ATTACK CLASSIFICATION ==========")
+    print(f"Attack Type : {classification['attack_type']}")
+    print(f"Confidence  : {classification['confidence']}")
+
+    if classification.get("source_ip"):
+        print(f"Suspected Source IP : {classification['source_ip']}")
+    elif classification["attack_type"] == "POSSIBLE DDOS":
+        print("Suspected Source IP : Multiple sources (see Source IP Analysis)")
+
+    print("Indicators:")
+    for reason in classification.get("reasons", []):
+        print(f" - {reason}")
+
+
+# ==================================================
+# 6. DISPLAY SOURCE IP ANALYSIS
 # ==================================================
 
 def display_source_analysis(features, suspicious_sources):
@@ -139,7 +277,10 @@ def display_source_analysis(features, suspicious_sources):
 
     print(
         "Observed Source IPs:",
-        features.get("source_ips", [])
+        [
+            ip for ip in features.get("source_ips", [])
+            if ip != "0.0.0.0"
+        ]
     )
 
     source_activity = features.get(
@@ -214,7 +355,7 @@ def display_source_analysis(features, suspicious_sources):
 
 
 # ==================================================
-# 6. SELECT BLOCKING SOURCE IP
+# 7. SELECT BLOCKING SOURCE IP
 # ==================================================
 
 def select_blocking_source(
@@ -283,7 +424,7 @@ def select_blocking_source(
 
 
 # ==================================================
-# 7. MAIN LIVE DETECTION LOOP
+# 8. MAIN LIVE DETECTION LOOP
 # ==================================================
 
 try:
@@ -406,6 +547,10 @@ try:
             features
         )
 
+        # Additional heuristic classification for common attack patterns.
+        # This does not alter the existing risk-engine calculations.
+        attack_classification = classify_attack_type(features)
+
 
         # ======================================
         # RISK ENGINE
@@ -475,12 +620,14 @@ try:
         # DISPLAY ATTACK ANALYSIS
         # ======================================
 
-        print("\n========== ATTACK ANALYSIS ==========")
+        print("\n========== ATTACK ANALYSIS (EXISTING RULE ENGINE) ==========")
 
         print(
             f"Attack Type : "
             f"{attack_result['attack_type']}"
         )
+
+        display_attack_classification(attack_classification)
 
         print(
             f"Attack Risk : "
@@ -581,7 +728,7 @@ try:
 
 
 # ==================================================
-# 8. STOP DETECTOR
+# 9. STOP DETECTOR
 # ==================================================
 
 except KeyboardInterrupt:
