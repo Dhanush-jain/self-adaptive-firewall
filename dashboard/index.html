@@ -111,6 +111,29 @@
              2. NETWORK TRAFFIC & RISK ANALYSIS
         ======================================= -->
 
+        <section class="panel cti-panel" aria-labelledby="ctiHeading">
+            <div class="cti-heading">
+                <div>
+                    <h2 id="ctiHeading">Cyber Threat Intelligence</h2>
+                    <p>AbuseIPDB reputation matched to suspicious source IPs</p>
+                </div>
+                <strong id="ctiState" class="cti-badge">Waiting for detector</strong>
+            </div>
+            <div class="cti-metrics" id="ctiMetrics"></div>
+            <p id="ctiMessage" role="status"></p>
+            <label for="ctiFilter">Filter current source IPs</label>
+            <input id="ctiFilter" type="search" placeholder="IP address or status">
+            <div class="table-wrap">
+                <table>
+                    <thead><tr>
+                        <th>Source IPv4</th><th>Lookup status</th><th>Abuse confidence</th>
+                        <th>Reports (30d)</th><th>Local risk</th><th>CTI bonus</th><th>Combined risk</th>
+                    </tr></thead>
+                    <tbody id="ctiRows"></tbody>
+                </table>
+            </div>
+        </section>
+
         <section
             class="grid"
             aria-label="Network traffic and threat analysis">

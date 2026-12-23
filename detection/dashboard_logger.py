@@ -41,6 +41,7 @@ stats = {
     "active_blocks": None,
     "mode": "Real enforcement" if REAL_ENFORCEMENT else "Simulation",
     "updated": 0,
+    "cti": {"state": "waiting", "sources": []},
 }
 
 # Metadata is retained while this detector process is running. nftables itself
@@ -157,6 +158,8 @@ def update_dashboard(
     execution_result,
     features=None,
     packet_count=0,
+    cti_status=None,
+    cti_sources=None,
 ):
     """Record one completed detection window for the dashboard."""
     now = time.time()
@@ -174,8 +177,17 @@ def update_dashboard(
     risk_score = float(risk_result.get("risk_score", 0) or 0)
     severity = risk_result.get("severity", "Unknown")
 
+    cti_sources = cti_sources or []
+    stats["cti"] = dict(cti_status or {"state": "disabled"})
+    stats["cti"]["sources"] = [
+        {"ip": row["source_ip"], "local_risk": row["local_risk"],
+         "combined_risk": row["risk_score"], "bonus": row["cti_bonus"],
+         **row["cti"]}
+        for row in cti_sources[:50]
+    ]
     suspicious = (
-        ai_status == "ANOMALY"
+        any(row["cti_bonus"] > 0 for row in cti_sources)
+        or ai_status == "ANOMALY"
         or attack not in ("Unknown", "NORMAL / UNKNOWN", "Normal Traffic")
     )
 
@@ -202,7 +214,7 @@ def update_dashboard(
             stats["blocked_ips"].append(source_ip)
         block_details[source_ip] = {
             "attack": attack,
-            "reason": "; ".join(str(item) for item in reasons) or "No reason supplied",
+            "reason": "; ".join(str(item) for item in firewall_result.get("source_reasons", reasons)) or "No reason supplied",
             "blocked_at": display_time,
             "blocked_at_epoch": now,
             "duration": TEMP_BLOCK_DURATION,
@@ -238,6 +250,10 @@ def update_dashboard(
         "execution": execution_status,
         "duration": TEMP_BLOCK_DURATION if successful_block else None,
         "blocked": successful_block,
+        "decision_note": firewall_result.get("decision_note"),
+        "source_cti": firewall_result.get("source_cti"),
+        "source_risk": firewall_result.get("source_risk"),
+        "source_local_risk": firewall_result.get("source_local_risk"),
     }
 
     if suspicious:
@@ -264,7 +280,7 @@ def update_dashboard(
     _write_stats()
 
 
-def empty_window():
+def empty_window(cti_status=None):
     """Publish a heartbeat when a capture window contains no packets."""
     update_dashboard(
         "NORMAL",
@@ -276,4 +292,5 @@ def empty_window():
         None,
         features={},
         packet_count=0,
+        cti_status=cti_status,
     )

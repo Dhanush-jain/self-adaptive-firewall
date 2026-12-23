@@ -402,11 +402,11 @@ function renderRisk(data) {
 
     // Risk indicator colors.
 
-    if (risk >= 70) {
+    if (risk >= 60) {
 
         riskElement.style.color = "#f87171";
 
-    } else if (risk >= 40) {
+    } else if (risk >= 30) {
 
         riskElement.style.color = "#fbbf24";
 
@@ -505,6 +505,11 @@ function renderLatestAttack(event) {
     }
 
     rows("latest", [
+        ["Source CTI score", event.source_cti?.score == null ? "Unavailable" : event.source_cti.score + "/100"],
+        ["Source local risk", event.source_local_risk ?? "—"],
+        ["Source combined risk", event.source_risk ?? "—"],
+        ["Decision note", event.decision_note ?? "—"],
+
 
         [
             "Detection Time",
@@ -767,6 +772,58 @@ function renderSystem(data, age) {
 // 13. MAIN DASHBOARD RENDER FUNCTION
 // ==========================================
 
+let lastCTIData = {};
+function renderCTI(data) {
+    const info = data.cti ?? {};
+    lastCTIData = info;
+    const state = info.state ?? "waiting";
+    const names = {waiting:"Waiting for detector",disabled:"Not configured",
+        ready: info.last_success ? "API available" : "Ready · no successful lookup yet",
+        backoff:"Paused · API error", "daily-budget":"Daily budget reached"};
+    $("ctiState").textContent = demoMode ? "Demo · sample data" : (names[state] ?? state);
+    $("ctiState").dataset.state = demoMode ? "demo" : state;
+    const metrics = [
+        ["API requests (session/day)", info.requests_today ?? "—"],
+        ["Local daily budget", info.daily_limit ?? "—"],
+        ["Cached IPs", info.cached_ips ?? "—"],
+        ["Pending lookups", info.pending ?? "—"],
+        ["Lookup errors", info.errors ?? "—"],
+        ["Last successful lookup", info.last_success ? new Date(info.last_success*1000).toLocaleTimeString() : "—"]
+    ];
+    $("ctiMetrics").replaceChildren(...metrics.map(([label, value]) => {
+        const card = node("div");
+        card.className = "cti-metric";
+        card.append(node("span", label), node("strong", value));
+        return card;
+    }));
+    $("ctiMessage").textContent = info.last_error
+        ? "Last lookup error: " + info.last_error + ". Local detection continues."
+        : demoMode ? "Demo values are illustrative, not live reputation."
+        : "Only locally suspicious public IPv4s are queried. Missing or pending CTI is not a clean verdict.";
+    renderCTIRows();
+}
+function renderCTIRows() {
+    const q = $("ctiFilter").value.trim().toLowerCase();
+    const records = (lastCTIData.sources ?? []).filter(r =>
+        (String(r.ip) + " " + String(r.status)).toLowerCase().includes(q));
+    const body = $("ctiRows");
+    body.replaceChildren();
+    for (const r of records) {
+        const tr = node("tr");
+        const score = r.score == null ? "Unavailable" : r.score + "/100";
+        [formatIP(r.ip),r.status,score,r.reports ?? "—",r.local_risk,
+            "+" + (r.bonus ?? 0),r.combined_risk].forEach(value => tr.append(node("td",value ?? "—")));
+        body.append(tr);
+    }
+    if (!records.length) {
+        const tr = node("tr"), td = node("td", "No matching suspicious sources in the current window.");
+        td.colSpan = 7;
+        tr.append(td);
+        body.append(tr);
+    }
+}
+$("ctiFilter").addEventListener("input", renderCTIRows);
+
 function render(data) {
 
     if (!data || typeof data !== "object") {
@@ -808,6 +865,11 @@ function render(data) {
     // Render dashboard components.
 
     renderCards(data);
+    renderCTI(demoMode ? {...data, cti:{state:"ready",requests_today:24,daily_limit:900,
+        cached_ips:18,pending:1,errors:0,last_success:Date.now()/1000,
+        sources:[{ip:"198.51.100.10",status:"cached",score:94,reports:12,local_risk:40,bonus:25,combined_risk:65},
+                 {ip:"203.0.113.20",status:"pending",score:null,local_risk:25,bonus:0,combined_risk:25}]
+    }} : data);
 
     graph(data.traffic ?? []);
 

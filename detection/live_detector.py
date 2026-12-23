@@ -1,5 +1,5 @@
 from detection.dashboard_logger import(update_dashboard , empty_window)
-from scapy.all import sniff
+from scapy.all import sniff, get_if_addr
 from pathlib import Path
 from datetime import datetime
 import pandas as pd
@@ -24,6 +24,9 @@ from detection.source_analyzer import (
 from firewall.decision_engine import make_firewall_decision
 
 from firewall.firewall_controller import execute_action
+from cti.abuseipdb import (
+    CTIService, enrich_sources, corroborated_risk, parse_allowlist, is_protected
+)
 
 
 # ==================================================
@@ -39,6 +42,14 @@ WINDOW_SECONDS = 5
 
 # Minimum source-specific risk required for blocking
 SOURCE_BLOCK_THRESHOLD = 65
+
+# Explicitly protect management peers, gateways and trusted network ranges.
+# Do not add the whole lab subnet if you intend to test its blocking.
+PROTECTED_NETWORKS = parse_allowlist(os.getenv("FIREWALL_ALLOWLIST", ""))
+local_ip = get_if_addr(INTERFACE)
+if local_ip and local_ip != "0.0.0.0":
+    PROTECTED_NETWORKS += parse_allowlist(local_ip)
+cti_service = CTIService()
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -393,6 +404,7 @@ def select_blocking_source(
         for source in suspicious_sources
 
         if source["risk_score"] >= SOURCE_BLOCK_THRESHOLD
+        and not is_protected(source["source_ip"], PROTECTED_NETWORKS)
 
     ]
 
@@ -407,13 +419,17 @@ def select_blocking_source(
 
         firewall_result["source_ip"] = selected_source_ip
 
-        firewall_result["source_risk"] = (
-            selected_source["risk_score"]
-        )
+        firewall_result["source_risk"] = selected_source["risk_score"]
+        firewall_result["source_local_risk"] = selected_source["local_risk"]
+        firewall_result["source_cti"] = selected_source["cti"]
+        firewall_result["source_reasons"] = selected_source["reasons"]
 
     else:
 
         firewall_result["source_ip"] = None
+
+        firewall_result["action"] = "MONITOR"
+        firewall_result["decision_note"] = "No unprotected source met the blocking threshold"
 
         print(
             "\n[INFO] No source IP reached "
@@ -477,7 +493,7 @@ try:
                 "firewall decision."
             )
             try:
-                empty_window()
+                empty_window(cti_status=cti_service.status())
 
             except Exception as error:
                 print("[DASHBOARD ERROR]", error)
@@ -505,6 +521,11 @@ try:
             features
         )
 
+
+        # CTI enrichment: asynchronous API lookups; no new model features.
+        suspicious_sources = enrich_sources(
+            suspicious_sources, cti_service, PROTECTED_NETWORKS
+        )
 
         # ======================================
         # ISOLATION FOREST AI DETECTION
@@ -565,7 +586,8 @@ try:
 
         risk_result = calculate_risk(
             ai_result,
-            attack_result
+            attack_result,
+            cti_source_risk=corroborated_risk(suspicious_sources)
         )
 
 
@@ -746,7 +768,9 @@ try:
             selected_source_ip,
             execution_result,
             features=features,
-            packet_count=len(packets)
+            packet_count=len(packets),
+            cti_status=cti_service.status(),
+            cti_sources=suspicious_sources
         )
 
 

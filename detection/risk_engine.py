@@ -1,4 +1,4 @@
-def calculate_risk(ai_result, attack_result):
+def calculate_risk(ai_result, attack_result, cti_source_risk=0):
     """
     Combine AI anomaly detection and attack analysis
     into a safer overall risk assessment.
@@ -78,6 +78,18 @@ def calculate_risk(ai_result, attack_result):
         risk_score = 0
         severity = "LOW"
 
+
+    # The CTI floor is a combined risk for the SAME observed source.
+    # It never reduces the existing local risk or boosts an unrelated source.
+    risk_score = max(risk_score, min(100, max(0, cti_source_risk)))
+    if risk_score >= 80:
+        severity = "CRITICAL"
+    elif risk_score >= 60:
+        severity = "HIGH"
+    elif risk_score >= 30:
+        severity = "MEDIUM"
+    else:
+        severity = "LOW"
 
     return {
         "risk_score": risk_score,
